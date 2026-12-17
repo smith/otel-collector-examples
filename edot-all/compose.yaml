@@ -1,0 +1,80 @@
+services:
+  elastic-agent:
+    container_name: elastic-agent
+    image: docker.elastic.co/elastic-agent/elastic-agent:9.6.0-SNAPSHOT
+    command: ["otel", "--config", "/etc/elastic-agent/otel-collector.yaml"]
+    restart: unless-stopped
+    environment:
+      ELASTIC_ENDPOINT: ${ELASTIC_ENDPOINT:-https://host.docker.internal:9200/_otlp}
+      ELASTICSEARCH_API_KEY: ${ELASTICSEARCH_API_KEY:?Set ELASTICSEARCH_API_KEY to an Elasticsearch API key}
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+    configs:
+      - source: otel-config
+        target: /etc/elastic-agent/otel-collector.yaml
+
+  weaver_otel_v1:
+    image: otel/weaver:v0.29.0
+    restart: unless-stopped
+    environment:
+      OTEL_SERVICE_NAME: weaver_otel_v1
+    networks:
+      default:
+        aliases: [weaver]
+    command:
+      - registry
+      - live-check
+      - --registry=https://github.com/open-telemetry/semantic-conventions.git@v1.39.0[model]
+      - --otlp-grpc-address=0.0.0.0
+      - --inactivity-timeout=0
+      - --no-stats
+      - --output=none
+      - --emit-otlp-logs
+      - --otlp-logs-endpoint=http://elastic-agent:4319
+
+  weaver_elastic_v2:
+    image: otel/weaver:v0.29.0
+    scale: 0
+    restart: unless-stopped
+    environment:
+      OTEL_SERVICE_NAME: weaver_elastic_v2
+    networks:
+      default:
+        aliases: [weaver]
+    command:
+      - registry
+      - live-check
+      - --registry=https://smith.github.io/elastic-semantic-conventions/schemas/combined/0.1.0
+      - --config=/etc/weaver/weaver.toml
+      - --v2
+      - --search-all-attributes
+      - --otlp-grpc-address=0.0.0.0
+      - --inactivity-timeout=0
+      - --no-stats
+      - --output=none
+      - --emit-otlp-logs
+      - --otlp-logs-endpoint=http://elastic-agent:4319
+    configs:
+      - source: weaver-config
+        target: /etc/weaver/weaver.toml
+
+  nginx:
+    container_name: nginx
+    image: nginx:stable
+    restart: unless-stopped
+    depends_on:
+      - elastic-agent
+    ports:
+      - "14318:14318"
+    configs:
+      - source: nginx-config
+        target: /etc/nginx/conf.d/default.conf
+
+configs:
+  weaver-config:
+    file: ./weaver.toml
+  otel-config:
+    file: ./otel-collector.yaml
+  nginx-config:
+    file: ./nginx.conf

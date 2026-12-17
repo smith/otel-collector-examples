@@ -1,0 +1,5 @@
+[resolve.schema_url_overrides]
+"https://opentelemetry.io/schemas/1.45.0" = "https://github.com/smith/elastic-semantic-conventions/releases/download/0.1.0/otel-manifest.yaml"
+"https://smith.github.io/elastic-semantic-conventions/schemas/ecs/0.1.0" = "https://github.com/smith/elastic-semantic-conventions/releases/download/0.1.0/ecs-manifest.yaml"
+"https://smith.github.io/elastic-semantic-conventions/schemas/apm/0.1.0" = "https://github.com/smith/elastic-semantic-conventions/releases/download/0.1.0/apm-manifest.yaml"
+"https://smith.github.io/elastic-semantic-conventions/schemas/otel-export/0.1.0" = "https://github.com/smith/elastic-semantic-conventions/releases/download/0.1.0/otel-export-manifest.yaml"

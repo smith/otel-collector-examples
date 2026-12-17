@@ -1,0 +1,63 @@
+# Collector for OTLP telemetry, including Real User Monitoring (RUM) data.
+# Browsers reach it through the nginx proxy (see nginx.conf), which handles CORS
+# preflight requests. The receiver also allows the origins below as a fallback
+# for browsers that talk to port 4318 directly.
+#
+#   browser -> nginx :14318 -> otlp (http) -> elasticapm -> otlp_http/elastic
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+        cors:
+          allowed_origins:
+            - http://localhost:*
+            - http://127.0.0.1:*
+          allowed_headers:
+            - Content-Type
+            - traceparent
+            - tracestate
+  otlp/weaver:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4319
+
+processors:
+  elasticapm: {}
+
+exporters:
+  debug: {}
+  otlp_http/elastic:
+    endpoint: ${env:ELASTIC_ENDPOINT}
+    headers:
+      Authorization: "ApiKey ${env:ELASTICSEARCH_API_KEY}"
+    tls:
+      insecure_skip_verify: true
+  otlp_grpc/weaver:
+    endpoint: weaver:4317
+    # Weaver's gRPC receiver does not support gzip.
+    compression: none
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [elasticapm]
+      exporters: [debug, otlp_http/elastic, otlp_grpc/weaver]
+    metrics:
+      receivers: [otlp]
+      processors: [elasticapm]
+      exporters: [otlp_http/elastic, otlp_grpc/weaver]
+    logs:
+      receivers: [otlp]
+      processors: [elasticapm]
+      exporters: [otlp_http/elastic, otlp_grpc/weaver]
+    logs/weaver:
+      receivers: [otlp/weaver]
+      processors: []
+      exporters: [otlp_http/elastic]
